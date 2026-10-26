@@ -1,0 +1,42 @@
+@images_service_HostAddress = http://localhost:5018
+@imageId = 00000000-0000-0000-0000-000000000001
+
+### List images
+GET {{images_service_HostAddress}}/api/images?page=1&pageSize=20
+Accept: application/json
+
+### List images filtered by thumbnail format
+GET {{images_service_HostAddress}}/api/images?page=1&pageSize=20&format=small
+Accept: application/json
+
+### Get an image
+GET {{images_service_HostAddress}}/api/images/{{imageId}}
+Accept: application/json
+
+### Get image thumbnails
+GET {{images_service_HostAddress}}/api/images/{{imageId}}/thumbnails
+Accept: application/json
+
+### Download original image
+GET {{images_service_HostAddress}}/api/images/{{imageId}}/files
+
+### Download a thumbnail
+GET {{images_service_HostAddress}}/api/images/{{imageId}}/files/small
+
+### Upload an image (multipart/form-data)
+POST {{images_service_HostAddress}}/api/images
+Content-Type: multipart/form-data; boundary=ImageBoundary
+
+--ImageBoundary
+Content-Disposition: form-data; name="file"; filename="sample.jpg"
+Content-Type: image/jpeg
+
+< ./sample.jpg
+--ImageBoundary
+Content-Disposition: form-data; name="fileName"
+
+sample.jpg
+--ImageBoundary--
+
+### Delete an image
+DELETE {{images_service_HostAddress}}/api/images/{{imageId}}
