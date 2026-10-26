@@ -1,0 +1,26 @@
+# Build outputs
+bin/
+obj/
+out/
+
+# IDE & user files
+.vs/
+.idea/
+*.user
+*.suo
+*.sln.docstates
+
+# Environment & local secrets
+.env
+.env.*
+!.env.example
+
+# Local image storage
+storage/
+store/
+**/storage/
+**/store/
+
+# OS files
+.DS_Store
+Thumbs.db
