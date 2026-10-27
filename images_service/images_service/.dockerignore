@@ -1,0 +1,15 @@
+#Assemblies & Binaries
+**/bin/
+**/obj/
+
+# IDE Settings
+.vs/
+.vscode/
+.idea/
+
+# Version Control System related
+.git/
+.gitignore
+
+# Own images storage
+storage/
