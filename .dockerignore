@@ -1,0 +1,18 @@
+# Assemblies & Binaries
+**/bin/
+**/obj/
+
+# IDE Settings
+**/.vs/
+**/.vscode/
+**/.idea/
+
+# Version Control System related
+.git/
+.gitignore
+
+# Storage & Temporary files (ignores local test uploads at any level)
+**/storage/
+storage/
+images_service/storage/
+images_service/images_service/storage/

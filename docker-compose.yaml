@@ -1,0 +1,73 @@
+services:
+  images_service:
+    image: images_service:v2
+    build:
+      context: .
+      dockerfile: images_service/images_service/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      CONNECTIONSTRINGS__DEFAULT: "Host=db;Port=5432;Database=${DB_NAME};Username=${DB_USER};Password=${DB_PASSWORD}"
+      RABBITMQ__HOSTNAME: rabbitmq
+      RABBITMQ__PORT: 5672
+      RABBITMQ__USERNAME: ${RABBITMQ_USERNAME}
+      RABBITMQ__PASSWORD: ${RABBITMQ_PASSWORD}
+      STORAGE__ROOT: /app/storage
+    volumes:
+      - image-storage:/app/storage
+
+  thumbnails_service:
+    image: thumbnails_service:v2
+    build: 
+      context: .
+      dockerfile: thumbnails_service/thumbnails_service/Dockerfile
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      RABBITMQ__HOSTNAME: rabbitmq
+      RABBITMQ__PORT: 5672
+      RABBITMQ__USERNAME: ${RABBITMQ_USERNAME}
+      RABBITMQ__PASSWORD: ${RABBITMQ_PASSWORD}
+    volumes:
+      - image-storage:/app/storage
+
+  db:
+    image: postgres:18.1
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_DB: ${DB_NAME}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 10s
+      retries: 5
+    volumes:
+      - db-data:/var/lib/postgresql
+  
+  rabbitmq:
+    image: rabbitmq:4.4.0-management
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "5672:5672"
+      - "15672:15672" # for management web-page
+    healthcheck:
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q ping"]
+      interval: 5s
+      timeout: 10s
+      retries: 5
+
+volumes:
+  db-data:
+  image-storage:
