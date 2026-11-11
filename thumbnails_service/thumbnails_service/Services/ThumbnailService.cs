@@ -27,8 +27,7 @@ public sealed class ThumbnailService : IThumbnailService
 
         try
         {
-            using var stream = File.OpenRead(fullPath);
-            using var image = VipsImage.NewFromStream(stream);
+            using var image = VipsImage.NewFromFile(fullPath);
 
             var loader = (string)image.Get("vips-loader");
 

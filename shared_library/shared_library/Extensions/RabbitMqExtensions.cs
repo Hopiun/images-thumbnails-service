@@ -21,7 +21,12 @@ public static class RabbitMqExtensions
                 Password = options.Password
             };
 
-            return factory.CreateConnectionAsync().GetAwaiter().GetResult();
+            const int maxRetries = 10;
+            for (int attempt = 1; attempt <= maxRetries; attempt++)
+            {
+                try
+                {
+                    return factory.CreateConnectionAsync().GetAwaiter().GetResult();
                 }
                 catch (Exception ex) when (attempt < maxRetries)
                 {
