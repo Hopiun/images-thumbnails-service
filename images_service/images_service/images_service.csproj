@@ -31,4 +31,8 @@
     <Folder Include="Services\" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\shared_library\shared_library\shared_library.csproj" />
+  </ItemGroup>
+
 </Project>

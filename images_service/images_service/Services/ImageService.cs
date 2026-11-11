@@ -1,4 +1,4 @@
-﻿namespace images_service.Services;
+namespace images_service.Services;
 
 using images_service.Data;
 using images_service.Data.Entities;
@@ -6,6 +6,7 @@ using images_service.Models;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using shared_library.Requests;
 
 public sealed class ImageService : IImageService
 {
@@ -17,18 +18,18 @@ public sealed class ImageService : IImageService
 
     private readonly AppDbContext _context;
 
-    private readonly IThumbnailService _thumbnailsService;
+    private readonly IThumbnailServiceClient _thumbnailClient;
 
     private readonly string _root;
 
-    public ImageService(AppDbContext context, IThumbnailService thumbnailService, IOptions<StorageOptions> options)
+    public ImageService(AppDbContext context, IThumbnailServiceClient thumbnailClient, IOptions<StorageOptions> options)
     {
         ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(thumbnailService);
+        ArgumentNullException.ThrowIfNull(thumbnailClient);
         ArgumentNullException.ThrowIfNull(options);
 
         _context = context;
-        _thumbnailsService = thumbnailService;
+        _thumbnailClient = thumbnailClient;
         _root = Path.GetFullPath(options.Value.Root);
     }
 
@@ -115,24 +116,8 @@ public sealed class ImageService : IImageService
         if (file is null || file.Length == 0)
             throw new ArgumentException("The file is empty.", nameof(request));
 
-        ImageProbe probe;
-
-        await using (var inspectionStream = file.OpenReadStream())
-            probe = _thumbnailsService.Inspect(inspectionStream);
-
-        if (probe.Width <= 0 || probe.Height <= 0)
-            throw new ArgumentException("The image dimensions are invalid.", nameof(request));
-
-        if (Math.Max(probe.Width, probe.Height) > MaxSidePixels)
-            throw new ArgumentException($"The image's side is larger than {MaxSidePixels}px.", nameof(request));
-
-        var formats = await _context.ThumbnailFormats
-            .AsNoTracking()
-            .OrderBy(f => f.MaxSide)
-            .ToListAsync(cancellationToken);
-
-        if (formats.Count == 0)
-            throw new InvalidOperationException("No thumbnail formats are configured.");
+        if (!file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Only image files are allowed.", nameof(request));
 
         var imageId = Guid.NewGuid();
         var imageDirectory = FullPath(imageId.ToString());
@@ -140,19 +125,39 @@ public sealed class ImageService : IImageService
 
         try
         {
-            var relativePath = $"{imageId}/original.{probe.Extension}";
-            var originalFullPath = FullPath(relativePath);
+            var tempRelativePath = $"{imageId}/original.tmp";
+            var originalTempPath = FullPath(tempRelativePath);
 
             await using (var source = file.OpenReadStream())
-            await using (var target = File.Create(originalFullPath))
+            await using (var target = File.Create(originalTempPath))
                 await source.CopyToAsync(target, cancellationToken);
+
+            var probe = await _thumbnailClient.InspectAsync(originalTempPath, cancellationToken);
+
+            if (probe.Width <= 0 || probe.Height <= 0)
+                throw new ArgumentException("The image dimensions are invalid.", nameof(request));
+
+            if (Math.Max(probe.Width, probe.Height) > MaxSidePixels)
+                throw new ArgumentException($"The image's side is larger than {MaxSidePixels}px.", nameof(request));
+
+            var relativePath = $"{imageId}/original.{probe.Extension}";
+            var originalFullPath = FullPath(relativePath);
+            File.Move(originalTempPath, originalFullPath, overwrite: true);
+
+            var formats = await _context.ThumbnailFormats
+                .AsNoTracking()
+                .OrderBy(f => f.MaxSide)
+                .ToListAsync(cancellationToken);
+
+            if (formats.Count == 0)
+                throw new InvalidOperationException("No thumbnail formats are configured.");
 
             var fileName = string.IsNullOrWhiteSpace(request.FileName) ? file.FileName : request.FileName;
 
             var image = new Image
             {
                 Id = imageId,
-                FileName = fileName, // Path.GetFileName(fileName),
+                FileName = fileName,
                 Extension = probe.Extension,
                 Path = relativePath,
                 Width = probe.Width,
@@ -166,16 +171,19 @@ public sealed class ImageService : IImageService
                 if (format.MaxSide <= 0)
                     throw new InvalidOperationException($"Thumbnail format '{format.Name}' has an invalid maximum size.");
 
-                var thumbnailPath = $"{imageId}/{format.Name}.webp";
+                var thumbnailRelativePath = $"{imageId}/{format.Name}.webp";
+                var thumbnailFullPath = FullPath(thumbnailRelativePath);
 
-                var result = await _thumbnailsService.CreateAsync(originalFullPath, FullPath(thumbnailPath), format.MaxSide, cancellationToken);
+                var result = await _thumbnailClient.CreateAsync(
+                    new CreateThumbnailRequest(originalFullPath, thumbnailFullPath, format.MaxSide),
+                    cancellationToken);
 
                 image.Thumbnails.Add(new Thumbnail
                 {
                     Id = Guid.NewGuid(),
                     FormatId = format.Id,
                     Extension = result.Extension,
-                    Path = thumbnailPath,
+                    Path = thumbnailRelativePath,
                     Width = result.Width,
                     Height = result.Height,
                     SizeInBytes = result.SizeInBytes
@@ -194,7 +202,7 @@ public sealed class ImageService : IImageService
         }
 
         return await GetImageAsync(imageId, cancellationToken)
-            ?? throw new InvalidOperationException("The uploaded i could not be loaded.");
+            ?? throw new InvalidOperationException("The uploaded image could not be loaded.");
     }
 
     public async Task DeleteAsync(Guid imageId, CancellationToken cancellationToken)

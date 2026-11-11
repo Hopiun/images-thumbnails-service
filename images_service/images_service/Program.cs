@@ -4,6 +4,8 @@ using images_service.Services;
 using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
+using shared_library.Extensions;
+using shared_library.RabbitMq.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -20,8 +22,18 @@ builder.Services.AddOptions<StorageOptions>()
     .ValidateDataAnnotations()
     .ValidateOnStart();
 
-builder.Services.AddSingleton<IThumbnailService, ThumbnailService>();
+builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection("RabbitMq"));
+
+var rabbitMqOptions = builder.Configuration.GetSection("RabbitMq").Get<RabbitMqOptions>()!;
+
+builder.Services.ConnectRabbitMq(rabbitMqOptions);
+builder.Services.AddRabbitMq();
+
+builder.Services.AddSingleton<ThumbnailServiceClient>();
+builder.Services.AddSingleton<IThumbnailServiceClient>(sp => sp.GetRequiredService<ThumbnailServiceClient>());
+
 builder.Services.AddScoped<IImageService, ImageService>();
+builder.Services.AddHostedService<ImagesBackgroundService>();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -32,7 +44,6 @@ var app = builder.Build();
 
 app.UseHttpLogging();
 
-// Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -45,7 +56,6 @@ if (app.Environment.IsDevelopment())
     app.MapGet("/", () => Results.Redirect("/scalar/v1")).ExcludeFromDescription();
 }
 
-app.UseHttpsRedirection();
 app.UseExceptionHandler();
 app.UseAuthorization();
 app.MapControllers();
