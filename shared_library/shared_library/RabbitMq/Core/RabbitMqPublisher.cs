@@ -1,4 +1,4 @@
-namespace shared_library.RabbitMq.Core;
+﻿namespace shared_library.RabbitMq.Core;
 
 using RabbitMQ.Client;
 

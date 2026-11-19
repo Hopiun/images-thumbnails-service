@@ -1,4 +1,4 @@
-namespace shared_library.RabbitMq.Models;
+﻿namespace shared_library.RabbitMq.Models;
 
 public sealed class Exchange
 {

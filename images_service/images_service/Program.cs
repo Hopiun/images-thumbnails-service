@@ -30,8 +30,9 @@ builder.Services.ConnectRabbitMq(rabbitMqOptions);
 builder.Services.AddRabbitMq();
 
 builder.Services.AddSingleton<ThumbnailServiceClient>();
-builder.Services.AddSingleton<IThumbnailServiceClient>(sp => sp.GetRequiredService<ThumbnailServiceClient>());
-
+builder.Services.AddSingleton<IThumbnailServiceClient>(sp => sp.GetRequiredService<ThumbnailServiceClient>());
+
+
 builder.Services.AddScoped<IImageService, ImageService>();
 builder.Services.AddHostedService<ImagesBackgroundService>();
 
