@@ -1,4 +1,4 @@
-﻿namespace images_service;
+namespace images_service;
 
 using images_service.Data;
 using images_service.Data.Entities;

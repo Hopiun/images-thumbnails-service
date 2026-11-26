@@ -32,9 +32,6 @@ public sealed class RabbitMqManager
         await channel.QueueBindAsync(binding.QueueName, binding.ExchangeName, binding.RoutingKey);
     }
 
-    /// <summary>
-    /// Configures complete 3-components set: declares exchange, declares queue, and binds them together with a routing key.
-    /// </summary>
     public async Task SetupAsync(Exchange exchange, Queue queue, string routingKey)
     {
         await DeclareExchangeAsync(exchange);

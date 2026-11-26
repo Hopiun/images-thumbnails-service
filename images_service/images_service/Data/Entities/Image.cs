@@ -1,4 +1,4 @@
-﻿namespace images_service.Data.Entities;
+namespace images_service.Data.Entities;
 
 public class Image : ImageInfo
 {

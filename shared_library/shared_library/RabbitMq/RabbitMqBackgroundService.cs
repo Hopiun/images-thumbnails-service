@@ -4,9 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using shared_library.Extensions;
+using shared_library.HealthChecks;
 using shared_library.RabbitMq.Core;
 using shared_library.RabbitMq.EventHandlers;
-using shared_library.RabbitMq.Models;
 
 public abstract class RabbitMqBackgroundService : BackgroundService
 {
@@ -20,8 +20,10 @@ public abstract class RabbitMqBackgroundService : BackgroundService
 
     protected ILogger Logger { get; }
 
+    private readonly BackgroundServiceHealthCheck? _healthCheck;
+
     protected RabbitMqBackgroundService(RabbitMqManager manager, RabbitMqConsumer consumer, RabbitMqPublisher publisher,
-        IServiceScopeFactory scopeFactory, ILogger logger)
+        IServiceScopeFactory scopeFactory, ILogger logger, BackgroundServiceHealthCheck? healthCheck = null)
     {
         ArgumentNullException.ThrowIfNull(manager);
         ArgumentNullException.ThrowIfNull(consumer);
@@ -34,16 +36,13 @@ public abstract class RabbitMqBackgroundService : BackgroundService
         Publisher = publisher;
         ScopeFactory = scopeFactory;
         Logger = logger;
+        _healthCheck = healthCheck;
     }
 
     protected virtual Task SetupTopologyAsync(RabbitMqManager manager, CancellationToken stoppingToken) => Task.CompletedTask;
 
     protected abstract Task RegisterWorkersAsync(RabbitMqConsumer consumer, CancellationToken stoppingToken);
 
-    /// <summary>
-    /// Registers a worker that automatically deserializes incoming JSON messages into <typeparamref name="TMessage"/>
-    /// and invokes the provided asynchronous handler.
-    /// </summary>
     protected async Task AddHandlerAsync<TMessage>(string consumingQueueName, Func<TMessage, Task> handler)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(consumingQueueName);
@@ -66,10 +65,6 @@ public abstract class RabbitMqBackgroundService : BackgroundService
             queues: consumingQueueName);
     }
 
-    /// <summary>
-    /// Registers a worker that automatically deserializes incoming JSON messages into <typeparamref name="TMessage"/>
-    /// and invokes the provided synchronous action.
-    /// </summary>
     protected Task AddHandlerAsync<TMessage>(string consumingQueueName, Action<TMessage> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
@@ -86,18 +81,16 @@ public abstract class RabbitMqBackgroundService : BackgroundService
 
         try
         {
-            // 1. Declare exchanges, queues and bindings
             await SetupTopologyAsync(Manager, stoppingToken);
 
-            // 2. Register workers for queues that are consumed by the Consumer
             await RegisterWorkersAsync(Consumer, stoppingToken);
 
-            // 3. Start consuming messages
             await Consumer.ConsumeAsync();
 
             Logger.LogInformation("{ServiceName} started and is listening for messages.", GetType().Name);
 
-            // Wait until the service is stopped
+            _healthCheck?.MarkReady();
+
             await Task.Delay(Timeout.Infinite, stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -107,6 +100,9 @@ public abstract class RabbitMqBackgroundService : BackgroundService
         catch (Exception ex)
         {
             Logger.LogError(ex, "Fatal error occurred in {ServiceName}.", GetType().Name);
+
+            _healthCheck?.MarkUnhealthy();
+
             throw;
         }
         finally
@@ -120,21 +116,15 @@ public abstract class RabbitMqBackgroundService : BackgroundService
     }
 }
 
-/// <summary>
-/// Generic RabbitMQ background service tied to a specific domain service <typeparamref name="TService"/>.
-/// Provides scoped execution and automatic JSON deserialization/serialization for request-response handlers.
-/// </summary>
 public abstract class RabbitMqBackgroundService<TService> : RabbitMqBackgroundService where TService : notnull
 {
     protected RabbitMqBackgroundService(RabbitMqManager manager, RabbitMqConsumer consumer, RabbitMqPublisher publisher,
-        IServiceScopeFactory scopeFactory, ILogger logger): base(manager, consumer, publisher, scopeFactory, logger)
+        IServiceScopeFactory scopeFactory, ILogger logger,
+        BackgroundServiceHealthCheck? healthCheck = null)
+        : base(manager, consumer, publisher, scopeFactory, logger, healthCheck)
     {
     }
 
-    /// <summary>
-    /// Registers a worker that deserializes <typeparamref name="TRequest"/>, invokes an asynchronous service method,
-    /// and publishes the <typeparamref name="TResponse"/> back as JSON.
-    /// </summary>
     protected async Task AddHandlerAsync<TRequest, TResponse>(string consumingQueueName, string responseExchangeName, 
         string responseRoutingKey, Func<TService, TRequest, Task<TResponse>> handler)
     {
@@ -160,10 +150,6 @@ public abstract class RabbitMqBackgroundService<TService> : RabbitMqBackgroundSe
             queues: consumingQueueName);
     }
 
-    /// <summary>
-    /// Registers a worker that deserializes <typeparamref name="TRequest"/>, invokes a synchronous service method,
-    /// and publishes the <typeparamref name="TResponse"/> back as JSON.
-    /// </summary>
     protected Task AddHandlerAsync<TRequest, TResponse>(string consumingQueueName, string responseExchangeName, 
         string responseRoutingKey, Func<TService, TRequest, TResponse> handler)
     {

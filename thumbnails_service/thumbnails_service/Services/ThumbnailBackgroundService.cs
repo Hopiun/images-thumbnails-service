@@ -2,6 +2,7 @@ namespace thumbnails_service.Services;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using shared_library.HealthChecks;
 using shared_library.RabbitMq;
 using shared_library.RabbitMq.Core;
 using shared_library.RabbitMq.Models;
@@ -13,10 +14,11 @@ public sealed class ThumbnailBackgroundService : RabbitMqBackgroundService<IThum
     private readonly string[] _methods = { "Inspect", "Create" };
 
     private readonly Dictionary<string, Pair> _setups = new(StringComparer.OrdinalIgnoreCase);
-
+ 
     public ThumbnailBackgroundService(RabbitMqManager manager, RabbitMqConsumer consumer, RabbitMqPublisher publisher,
-        IServiceScopeFactory scopeFactory, ILogger<ThumbnailBackgroundService> logger)
-        : base(manager, consumer, publisher, scopeFactory, logger)
+        IServiceScopeFactory scopeFactory, ILogger<ThumbnailBackgroundService> logger,
+        BackgroundServiceHealthCheck healthCheck)
+        : base(manager, consumer, publisher, scopeFactory, logger, healthCheck)
     {
         string[] keywords = { "request", "response" };
         string[] queues = { "Incoming", "Outcoming" };

@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using shared_library.Extensions;
+using shared_library.HealthChecks;
 using shared_library.RabbitMq.Models;
 using thumbnails_service.Services;
 
@@ -17,6 +19,12 @@ builder.Services.AddHostedService<ThumbnailBackgroundService>();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
+builder.Services.AddSingleton<BackgroundServiceHealthCheck>();
+
+builder.Services.AddHealthChecks()
+    .AddRabbitMQ(RabbitMqExtensions.GetRabbitMqConnection, tags: new[] { "ready" })
+    .AddCheck<BackgroundServiceHealthCheck>("background_service", tags: new[] { "ready" });
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -33,5 +41,14 @@ app.MapGet("/", () => Results.Ok(new
     status = "running",
     timestamp = DateTime.UtcNow
 }));
+
+app.MapHealthChecks("health/live", new HealthCheckOptions
+{
+    Predicate = _ => false
+});
+app.MapHealthChecks("health/ready", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready")
+});
 
 app.Run();

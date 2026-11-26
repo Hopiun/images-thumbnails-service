@@ -1,4 +1,4 @@
-﻿namespace images_service.Controllers;
+namespace images_service.Controllers;
 
 using images_service.Models;
 using images_service.Services;
@@ -83,4 +83,12 @@ public sealed class ImageController(IImageService service) : ControllerBase
         await service.DeleteAsync(imageId, cancellationToken);
         return NoContent();
     }
+
+    [HttpGet("health/live")]
+    public IActionResult Live() => Ok(new
+    {
+        service = "images_service",
+        status = "live",
+        timestamp = DateTime.UtcNow
+    });
 }

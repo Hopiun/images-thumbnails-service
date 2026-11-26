@@ -7,6 +7,17 @@ using shared_library.RabbitMq.Models;
 
 public static class RabbitMqExtensions
 {
+    public static IConnection GetRabbitMqConnection(this IServiceProvider serviceProvider)
+    {
+        var connection = serviceProvider.GetService<IConnection>();
+
+        if (connection is null)
+        {
+            throw new InvalidOperationException("RabbitMQ connection is not configured. Please call 'ConnectRabbitMq' in your service configuration.");
+        }
+        return connection;
+    }
+
     public static IServiceCollection ConnectRabbitMq(this IServiceCollection services, RabbitMqOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);

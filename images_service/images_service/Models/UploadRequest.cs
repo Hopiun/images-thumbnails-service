@@ -1,4 +1,4 @@
-﻿namespace images_service.Models;
+namespace images_service.Models;
 
 using System.ComponentModel.DataAnnotations;
 

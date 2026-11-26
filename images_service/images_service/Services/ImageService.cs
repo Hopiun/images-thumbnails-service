@@ -1,4 +1,4 @@
-﻿namespace images_service.Services;
+namespace images_service.Services;
 
 using images_service.Data;
 using images_service.Data.Entities;
@@ -125,7 +125,6 @@ public sealed class ImageService : IImageService
 
         try
         {
-            // Save the original file first so thumbnails_service can read it from the shared volume
             var tempRelativePath = $"{imageId}/original.tmp";
             var originalTempPath = FullPath(tempRelativePath);
 
@@ -141,7 +140,6 @@ public sealed class ImageService : IImageService
             if (Math.Max(probe.Width, probe.Height) > MaxSidePixels)
                 throw new ArgumentException($"The image's side is larger than {MaxSidePixels}px.", nameof(request));
 
-            // Rename temp file to the proper extension now that we know it
             var relativePath = $"{imageId}/original.{probe.Extension}";
             var originalFullPath = FullPath(relativePath);
             File.Move(originalTempPath, originalFullPath, overwrite: true);
