@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name:  images-service
+spec:
+  selector:
+    matchLabels:
+      app: images-service
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        app:  images-service
+    spec:
+      containers:
+      - name:  images-service
+        image:  images_service:v2
+        imagePullPolicy: IfNotPresent
+        envFrom:
+          - configMapRef:
+              name: config-map
+          - secretRef:
+              name: postgres-secret
+        env:
+          - name: RABBITMQ__HOSTNAME
+            value: "rabbitmq"
+          - name: RABBITMQ__PORT
+            valueFrom: 
+              secretKeyRef:
+                name: rabbitmq-secret
+                key: RABBITMQ_PORT
+          - name: RABBITMQ__USERNAME
+            valueFrom:
+              secretKeyRef:
+                name: rabbitmq-secret
+                key: RABBITMQ_USERNAME
+          - name: RABBITMQ__PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: rabbitmq-secret
+                key: RABBITMQ_PASSWORD
+          - name: CONNECTIONSTRINGS__DEFAULT
+            value: "Host=postgres;Port=5432;Database=$(DB_NAME);Username=$(DB_USER);Password=$(DB_PASSWORD)"
+        livenessProbe:
+          httpGet:
+            path: /health/live
+            port: 8080
+          initialDelaySeconds: 20
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 5
+        readinessProbe:
+          httpGet:
+            path: /health/ready
+            port: 8080
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          timeoutSeconds: 10
+          failureThreshold: 3
+        ports:
+          - containerPort: 8080
+        volumeMounts:
+          - name: root-storage
+            mountPath: /app/storage
+      volumes:
+        - name: root-storage
+          persistentVolumeClaim:
+            claimName: storage-pvc
