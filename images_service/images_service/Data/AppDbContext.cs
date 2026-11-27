@@ -1,4 +1,4 @@
-namespace images_service.Data;
+﻿namespace images_service.Data;
 
 using images_service.Data.Entities;
 using Microsoft.EntityFrameworkCore;

@@ -1,4 +1,4 @@
-namespace images_service.Controllers;
+﻿namespace images_service.Controllers;
 
 using images_service.Models;
 using images_service.Services;

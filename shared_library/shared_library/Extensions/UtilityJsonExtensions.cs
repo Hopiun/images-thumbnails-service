@@ -1,4 +1,4 @@
-namespace shared_library.Extensions;
+﻿namespace shared_library.Extensions;
 
 using shared_library.RabbitMq.Core;
 using System.Text;

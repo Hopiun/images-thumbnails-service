@@ -1,4 +1,4 @@
-namespace thumbnails_service.Services;
+﻿namespace thumbnails_service.Services;
 
 using shared_library.Requests;
 using shared_library.Responses;

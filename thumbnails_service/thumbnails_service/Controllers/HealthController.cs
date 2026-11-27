@@ -1,7 +1,8 @@
-namespace thumbnails_service.Controllers;
+﻿namespace thumbnails_service.Controllers;
 
-using Microsoft.AspNetCore.Mvc;
-
+using Microsoft.AspNetCore.Mvc;
+
+
 [ApiController]
 [Route("health")]
 public class HealthController: ControllerBase
